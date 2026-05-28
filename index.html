@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Apresentação interativa e dinâmica de slides de cursos do SENAI com transição automática de 8 segundos.">
+    <title>Apresentação de Cursos</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0b0f19;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        
+        #slideshow {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #1e293b 0%, #0b0f19 100%);
+        }
+
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1;
+        }
+        
+        .slide.active {
+            opacity: 1;
+            z-index: 2;
+        }
+
+        .slide img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            gap: 15px;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 12px 24px;
+            border-radius: 50px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.3s ease;
+        }
+
+        /* Ocultar controles quando ocioso (opcional) */
+        body.idle .controls {
+            opacity: 0.2;
+        }
+        body.idle .controls:hover {
+            opacity: 1;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid transparent;
+            color: #e2e8f0;
+            padding: 10px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .nav-btn, .icon-btn {
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            justify-content: center;
+            border-radius: 50%;
+        }
+
+        #play-pause-btn {
+            min-width: 140px;
+            justify-content: center;
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            color: #60a5fa;
+        }
+        
+        #play-pause-btn:hover {
+            background: rgba(59, 130, 246, 0.4);
+            border: 1px solid rgba(59, 130, 246, 0.6);
+            color: #ffffff;
+        }
+
+        #progress-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.05);
+            z-index: 10;
+        }
+
+        #progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            width: 0%;
+            transition: width 0.4s ease-out;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+
+        .slide-counter {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            color: #e2e8f0;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 14px;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            letter-spacing: 1px;
+        }
+
+        /* SVG Icons */
+        svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+        
+        /* Keyboard hint */
+        .keyboard-hint {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            color: #94a3b8;
+            font-size: 12px;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 10px 15px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            opacity: 0.8;
+            transition: opacity 0.3s;
+        }
+        
+        .keyboard-hint:hover {
+            opacity: 1;
+        }
+        
+        .key {
+            display: inline-block;
+            background: rgba(255,255,255,0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #cbd5e1;
+            font-family: monospace;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="sr-only">Apresentação de Slides - Cursos SENAI</h1>
+
+    <div class="keyboard-hint">
+        <div><span class="key">←</span> <span class="key">→</span> Navegar</div>
+        <div><span class="key">Espaço</span> Reproduzir/Pausar</div>
+        <div><span class="key">F</span> Tela Cheia</div>
+    </div>
+
+    <div class="slide-counter"><span id="current-slide">1</span> / 17</div>
+
+    <div id="slideshow">
+        <!-- Images will be injected here by JS -->
+    </div>
+
+    <div class="controls">
+        <button class="nav-btn" id="prev-btn" title="Anterior (Seta Esquerda)">
+            <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        </button>
+        <button id="play-pause-btn" title="Reproduzir / Pausar (Espaço)">
+            <svg id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pause-icon" viewBox="0 0 24 24" style="display: none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="play-text">Reproduzir</span>
+        </button>
+        <button class="nav-btn" id="next-btn" title="Próximo (Seta Direita)">
+            <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+        </button>
+        <button class="icon-btn" id="fullscreen-btn" title="Tela Cheia (F)">
+            <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+        </button>
+    </div>
+
+    <div id="progress-container">
+        <div id="progress-bar"></div>
+    </div>
+
+    <script>
+        const totalSlides = 17;
+        const slideshow = document.getElementById('slideshow');
+        const currentSlideEl = document.getElementById('current-slide');
+        const progressBar = document.getElementById('progress-bar');
+        
+        let currentSlide = 0;
+        let isPlaying = false;
+        let slideInterval;
+        const intervalTime = 8000; // 8 seconds per slide
+        let idleTimer;
+
+        // Generate slide elements
+        for (let i = 1; i <= totalSlides; i++) {
+            const numStr = i.toString().padStart(2, '0');
+            const slide = document.createElement('div');
+            slide.className = 'slide';
+            if (i === 1) slide.classList.add('active');
+            
+            const img = document.createElement('img');
+            img.src = `${numStr}.jpg`;
+            img.alt = `Slide ${numStr}`;
+            // Handle image load errors
+            img.onerror = function() {
+                this.style.display = 'none';
+                slide.innerHTML = `<div style="color: #64748b; font-size: 1.2rem;">Imagem ${numStr}.jpg não encontrada</div>`;
+            };
+            
+            slide.appendChild(img);
+            slideshow.appendChild(slide);
+        }
+
+        const slides = document.querySelectorAll('.slide');
+
+        function resetProgressBar() {
+            progressBar.style.transition = 'none';
+            progressBar.style.width = '0%';
+            // Force reflow to ensure the transition reset is applied immediately
+            progressBar.offsetHeight; 
+            if (isPlaying) {
+                progressBar.style.transition = `width ${intervalTime}ms linear`;
+                progressBar.style.width = '100%';
+            }
+        }
+
+        function updateSlide() {
+            slides.forEach(s => s.classList.remove('active'));
+            slides[currentSlide].classList.add('active');
+            
+            currentSlideEl.textContent = currentSlide + 1;
+            resetProgressBar();
+        }
+
+        function nextSlide() {
+            currentSlide = (currentSlide + 1) % totalSlides;
+            updateSlide();
+            if (isPlaying) {
+                clearInterval(slideInterval);
+                slideInterval = setInterval(nextSlide, intervalTime);
+            }
+        }
+
+        function prevSlide() {
+            currentSlide = (currentSlide - 1 + totalSlides) % totalSlides;
+            updateSlide();
+            if (isPlaying) {
+                clearInterval(slideInterval);
+                slideInterval = setInterval(nextSlide, intervalTime);
+            }
+        }
+
+        function togglePlay() {
+            const playIcon = document.getElementById('play-icon');
+            const pauseIcon = document.getElementById('pause-icon');
+            const playText = document.getElementById('play-text');
+
+            if (isPlaying) {
+                clearInterval(slideInterval);
+                playIcon.style.display = 'block';
+                pauseIcon.style.display = 'none';
+                playText.textContent = 'Reproduzir';
+                document.getElementById('play-pause-btn').style.background = 'rgba(59, 130, 246, 0.2)';
+                isPlaying = false;
+            } else {
+                isPlaying = true;
+                slideInterval = setInterval(nextSlide, intervalTime);
+                playIcon.style.display = 'none';
+                pauseIcon.style.display = 'block';
+                playText.textContent = 'Pausar';
+                document.getElementById('play-pause-btn').style.background = 'rgba(139, 92, 246, 0.3)';
+                document.getElementById('play-pause-btn').style.borderColor = 'rgba(139, 92, 246, 0.5)';
+            }
+            resetProgressBar();
+        }
+        
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Erro ao tentar ativar tela cheia: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // Idle mouse behavior to hide controls
+        function resetIdleTimer() {
+            clearTimeout(idleTimer);
+            document.body.classList.remove('idle');
+            idleTimer = setTimeout(() => {
+                if (isPlaying) document.body.classList.add('idle');
+            }, 3000);
+        }
+
+        document.addEventListener('mousemove', resetIdleTimer);
+        document.addEventListener('click', resetIdleTimer);
+
+        // Event Listeners
+        document.getElementById('next-btn').addEventListener('click', nextSlide);
+        document.getElementById('prev-btn').addEventListener('click', prevSlide);
+        document.getElementById('play-pause-btn').addEventListener('click', togglePlay);
+        document.getElementById('fullscreen-btn').addEventListener('click', toggleFullscreen);
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') {
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                prevSlide();
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                togglePlay();
+            } else if (e.key === 'f' || e.key === 'F') {
+                toggleFullscreen();
+            }
+        });
+
+        // Initialize progress bar and start autoplay by default
+        updateSlide();
+        togglePlay(); 
+        resetIdleTimer();
+    </script>
+</body>
+</html>
