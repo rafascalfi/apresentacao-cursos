@@ -217,7 +217,27 @@
             font-family: monospace;
             margin-right: 5px;
         }
+
+        .video-container {
+            width: 85%;
+            height: 80%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+            border-radius: 16px;
+            overflow: hidden;
+            background: #000;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .video-container iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
     </style>
+    <script src="https://www.youtube.com/iframe_api"></script>
 </head>
 <body>
     <h1 class="sr-only">Apresentação de Slides - Cursos SENAI</h1>
@@ -228,7 +248,7 @@
         <div><span class="key">F</span> Tela Cheia</div>
     </div>
 
-    <div class="slide-counter"><span id="current-slide">1</span> / 17</div>
+    <div class="slide-counter"><span id="current-slide">1</span> / 19</div>
 
     <div id="slideshow">
         <!-- Images will be injected here by JS -->
@@ -256,7 +276,7 @@
     </div>
 
     <script>
-        const totalSlides = 17;
+        const totalSlides = 19;
         const slideshow = document.getElementById('slideshow');
         const currentSlideEl = document.getElementById('current-slide');
         const progressBar = document.getElementById('progress-bar');
@@ -264,11 +284,13 @@
         let currentSlide = 0;
         let isPlaying = false;
         let slideInterval;
-        const intervalTime = 10000; // 10 seconds per slide
+        const intervalTime = 10000; // 10 seconds per image slide
         let idleTimer;
+        let videoProgressInterval;
 
         // Generate slide elements
-        for (let i = 1; i <= totalSlides; i++) {
+        // 1. Generate image slides (1 to 17)
+        for (let i = 1; i <= 17; i++) {
             const numStr = i.toString().padStart(2, '0');
             const slide = document.createElement('div');
             slide.className = 'slide';
@@ -287,31 +309,139 @@
             slideshow.appendChild(slide);
         }
 
+        // 2. Generate video slides (18 and 19)
+        const videoSlidesData = [
+            { id: 'yt-player-1', videoId: 'TfvelnHd7Gc' },
+            { id: 'yt-player-2', videoId: 'k7d5R1-E9DY' }
+        ];
+
+        videoSlidesData.forEach((vidData) => {
+            const slide = document.createElement('div');
+            slide.className = 'slide video-slide';
+            
+            const container = document.createElement('div');
+            container.className = 'video-container';
+            
+            const playerDiv = document.createElement('div');
+            playerDiv.id = vidData.id;
+            
+            container.appendChild(playerDiv);
+            slide.appendChild(container);
+            slideshow.appendChild(slide);
+        });
+
         const slides = document.querySelectorAll('.slide');
 
+        // YouTube Players API Setup
+        let players = {};
+        
+        window.onYouTubeIframeAPIReady = function() {
+            videoSlidesData.forEach((vidData, index) => {
+                players[vidData.id] = new YT.Player(vidData.id, {
+                    videoId: vidData.videoId,
+                    playerVars: {
+                        'autoplay': 0,
+                        'controls': 1,
+                        'rel': 0,
+                        'modestbranding': 1,
+                        'mute': 0 // Play with audio
+                    },
+                    events: {
+                        'onStateChange': (event) => onPlayerStateChange(vidData.id, event),
+                        'onReady': () => {
+                            if (isPlaying && currentSlide === 17 + index) {
+                                players[vidData.id].playVideo();
+                            }
+                        }
+                    }
+                });
+            });
+        };
+
+        function onPlayerStateChange(playerId, event) {
+            // event.data: 0 = ENDED, 1 = PLAYING, 2 = PAUSED
+            if (event.data === YT.PlayerState.ENDED) {
+                clearInterval(videoProgressInterval);
+                nextSlide();
+            } else if (event.data === YT.PlayerState.PLAYING) {
+                if (!isPlaying) {
+                    isPlaying = true;
+                    updatePlayPauseUI();
+                }
+                startVideoProgressTracking(playerId);
+            } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.BUFFERING) {
+                clearInterval(videoProgressInterval);
+            }
+        }
+
+        function startVideoProgressTracking(playerId) {
+            clearInterval(videoProgressInterval);
+            progressBar.style.transition = 'none';
+            
+            videoProgressInterval = setInterval(() => {
+                const player = players[playerId];
+                if (player && typeof player.getDuration === 'function') {
+                    const duration = player.getDuration();
+                    const currentTime = player.getCurrentTime();
+                    if (duration > 0) {
+                        const pct = (currentTime / duration) * 100;
+                        progressBar.style.width = `${pct}%`;
+                    }
+                }
+            }, 100);
+        }
+
+        function stopAllVideos() {
+            clearInterval(videoProgressInterval);
+            Object.values(players).forEach(player => {
+                if (player && typeof player.pauseVideo === 'function') {
+                    player.pauseVideo();
+                }
+            });
+        }
+
         function resetProgressBar() {
+            clearInterval(videoProgressInterval);
             progressBar.style.transition = 'none';
             progressBar.style.width = '0%';
-            // Force reflow to ensure the transition reset is applied immediately
-            progressBar.offsetHeight; 
-            if (isPlaying) {
+            progressBar.offsetHeight; // Force reflow
+            
+            const isVideoSlide = currentSlide >= 17;
+            if (isPlaying && !isVideoSlide) {
                 progressBar.style.transition = `width ${intervalTime}ms linear`;
                 progressBar.style.width = '100%';
             }
         }
 
         function updateSlide() {
+            stopAllVideos();
             slides.forEach(s => s.classList.remove('active'));
             slides[currentSlide].classList.add('active');
             
             currentSlideEl.textContent = currentSlide + 1;
             resetProgressBar();
+
+            // Handle video autoplay when entering a video slide
+            const isVideoSlide = currentSlide >= 17;
+            if (isVideoSlide) {
+                // Clear any image slideshow auto-change timer
+                clearInterval(slideInterval);
+                
+                const playerId = videoSlidesData[currentSlide - 17].id;
+                const player = players[playerId];
+                
+                if (isPlaying && player && typeof player.playVideo === 'function') {
+                    setTimeout(() => {
+                        player.playVideo();
+                    }, 500);
+                }
+            }
         }
 
         function nextSlide() {
             currentSlide = (currentSlide + 1) % totalSlides;
             updateSlide();
-            if (isPlaying) {
+            if (isPlaying && currentSlide < 17) {
                 clearInterval(slideInterval);
                 slideInterval = setInterval(nextSlide, intervalTime);
             }
@@ -320,32 +450,63 @@
         function prevSlide() {
             currentSlide = (currentSlide - 1 + totalSlides) % totalSlides;
             updateSlide();
-            if (isPlaying) {
+            if (isPlaying && currentSlide < 17) {
                 clearInterval(slideInterval);
                 slideInterval = setInterval(nextSlide, intervalTime);
             }
         }
 
-        function togglePlay() {
+        function updatePlayPauseUI() {
             const playIcon = document.getElementById('play-icon');
             const pauseIcon = document.getElementById('pause-icon');
             const playText = document.getElementById('play-text');
+            const btn = document.getElementById('play-pause-btn');
 
             if (isPlaying) {
-                clearInterval(slideInterval);
-                playIcon.style.display = 'block';
-                pauseIcon.style.display = 'none';
-                playText.textContent = 'Reproduzir';
-                document.getElementById('play-pause-btn').style.background = 'rgba(59, 130, 246, 0.2)';
-                isPlaying = false;
-            } else {
-                isPlaying = true;
-                slideInterval = setInterval(nextSlide, intervalTime);
                 playIcon.style.display = 'none';
                 pauseIcon.style.display = 'block';
                 playText.textContent = 'Pausar';
-                document.getElementById('play-pause-btn').style.background = 'rgba(139, 92, 246, 0.3)';
-                document.getElementById('play-pause-btn').style.borderColor = 'rgba(139, 92, 246, 0.5)';
+                btn.style.background = 'rgba(139, 92, 246, 0.3)';
+                btn.style.borderColor = 'rgba(139, 92, 246, 0.5)';
+            } else {
+                playIcon.style.display = 'block';
+                pauseIcon.style.display = 'none';
+                playText.textContent = 'Reproduzir';
+                btn.style.background = 'rgba(59, 130, 246, 0.2)';
+                btn.style.borderColor = 'rgba(59, 130, 246, 0.4)';
+            }
+        }
+
+        function togglePlay() {
+            const isVideoSlide = currentSlide >= 17;
+            
+            if (isPlaying) {
+                isPlaying = false;
+                updatePlayPauseUI();
+                
+                if (isVideoSlide) {
+                    const playerId = videoSlidesData[currentSlide - 17].id;
+                    const player = players[playerId];
+                    if (player && typeof player.pauseVideo === 'function') {
+                        player.pauseVideo();
+                    }
+                } else {
+                    clearInterval(slideInterval);
+                }
+            } else {
+                isPlaying = true;
+                updatePlayPauseUI();
+                
+                if (isVideoSlide) {
+                    const playerId = videoSlidesData[currentSlide - 17].id;
+                    const player = players[playerId];
+                    if (player && typeof player.playVideo === 'function') {
+                        player.playVideo();
+                    }
+                } else {
+                    clearInterval(slideInterval);
+                    slideInterval = setInterval(nextSlide, intervalTime);
+                }
             }
             resetProgressBar();
         }
